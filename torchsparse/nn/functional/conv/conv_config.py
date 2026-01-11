@@ -1,5 +1,6 @@
 from typing import Any, Dict, Tuple, Union
 from enum import Enum
+import torch
 from .utils import AttributeDict
 from .conv_mode import ConvMode, get_kmap_mode, get_downsample_mode
 
@@ -12,9 +13,13 @@ class Dataflow(Enum):
 
 
 _global_conv_config = None
+
+def _is_rocm_hip() -> bool:
+    return getattr(torch.version, "hip", None) is not None
+
 _default_conv_config = AttributeDict(
     [
-        ("dataflow", Dataflow.ImplicitGEMM),
+        ("dataflow", Dataflow.GatherScatter if _is_rocm_hip() else Dataflow.ImplicitGEMM),
         ("ifsort", False),
         ("kmap_mode", "hashmap_on_the_fly"),
         ("downsample_mode", "spconv"),

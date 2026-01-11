@@ -11,6 +11,10 @@ from .func import *
 
 __all__ = ["conv3d"]
 
+def _is_rocm_hip() -> bool:
+    # ROCm builds expose torch.version.hip (string like "6.0.2"); CUDA builds expose torch.version.cuda.
+    return getattr(torch.version, "hip", None) is not None
+
 
 def conv3d(
     input: SparseTensor,
@@ -45,6 +49,11 @@ def conv3d(
 
     dataflow = config.dataflow
     kmap_mode = config.kmap_mode
+
+    # ROCm/HIP does not support the implicit GEMM backend kernels. Force a supported backend.
+    if dataflow == F.Dataflow.ImplicitGEMM and _is_rocm_hip():
+        dataflow = F.Dataflow.GatherScatter
+        config.dataflow = dataflow
 
     if dataflow == F.Dataflow.ImplicitGEMM:
         ConvolutionFunction = ImplicitGEMMConvolutionFuntion
